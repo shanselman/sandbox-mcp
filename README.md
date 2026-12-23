@@ -632,6 +632,7 @@ Registry:  HKLM\SOFTWARE\LeakyApp
   For `.exe` installers pass the silent switch: `--args /S` (NSIS), `/VERYSILENT` (Inno), `--silent` (Squirrel).
 - The uninstall uses what the installer registered: `msiexec /x {ProductCode}`, else `QuietUninstallString`, else
   `UninstallString` plus `--uninstall-args`. The run fails if the program is still in Add/Remove Programs afterwards.
+- Failed sandbox teardown also fails the run, even if installation and uninstall succeeded. `--keep` intentionally skips teardown.
 - An installer that doesn't exit within `--timeout` is screenshotted (and its new windows' UI Automation tree
   recorded) before it's killed. That's usually a "silent" install that's waiting for someone to click a dialog.
 - Processes the installer leaves running (tray apps, updaters) are listed and stopped before uninstalling.

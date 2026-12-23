@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { splitCommand, installCommand, uninstallCommands, countChanges, installSummary } from '../../src/install.js';
+import { splitCommand, installCommand, uninstallCommands, countChanges, installSummary, installFailures, renderInstallReport } from '../../src/install.js';
 
 test('splitCommand handles quoted, unquoted-with-spaces and bare commands', () => {
   assert.deepEqual(splitCommand('"C:\\Program Files\\App\\unins000.exe" /SILENT'), { file: 'C:\\Program Files\\App\\unins000.exe', args: '/SILENT' });
@@ -63,4 +63,35 @@ test('installSummary reads like a verdict', () => {
   assert.match(text, /added +LeakyApp; 5 files, 0 registry keys/);
   assert.match(text, /uninstall +LeakyApp: exit 0/);
   assert.match(text, /leftovers +8 change\(s\) left behind/);
+});
+
+test('installer teardown failure cannot pass and is visible in both reports', () => {
+  const r = {
+    installer: 'setup.exe', hostPath: 'C:\\app\\setup.exe', seconds: 1, shots: [], uninstalls: [],
+    install: { exitCode: 0, seconds: 0.1 }, outDir: 'C:\\out', stopError: 'guest is still running',
+  };
+  r.failures = installFailures(r);
+  r.pass = r.failures.length === 0;
+  assert.equal(r.pass, false);
+  assert.deepEqual(r.failures, ['sandbox teardown failed: guest is still running']);
+  assert.match(installSummary(r), /^FAIL[\s\S]*sandbox teardown failed: guest is still running/);
+  assert.match(renderInstallReport(r), /\*\*❌ FAIL\*\*: sandbox teardown failed: guest is still running/);
+});
+
+test('successful cleanup and intentional keep do not fail an installer run', () => {
+  const r = { install: { exitCode: 0 }, uninstalls: [{ program: 'App', exitCode: 0 }] };
+  assert.deepEqual(installFailures(r), []);
+  assert.deepEqual(installFailures({ ...r, kept: true }), []);
+});
+
+test('cleanup diagnostics preserve installer, test and uninstall failures', () => {
+  const r = {
+    error: 'snapshot unavailable', stopError: 'stop timed out', install: { exitCode: 5 },
+    test: { exitCode: 1 }, uninstalls: [{ program: 'App', timedOut: true }], leftoverCount: 2,
+  };
+  assert.deepEqual(installFailures(r, { timeoutSec: 10, failOnLeftovers: true }), [
+    'snapshot unavailable', 'sandbox teardown failed: stop timed out', 'installer exited with code 5',
+    'test script exited with code 1', 'uninstaller for App still running after 10s',
+    '2 leftover change(s) after uninstall',
+  ]);
 });

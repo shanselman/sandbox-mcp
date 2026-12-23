@@ -167,17 +167,7 @@ export async function installTest(o) {
   r.seconds = (Date.now() - t0) / 1000;
 
   r.leftoverCount = r.leftovers ? countChanges(r.leftovers) : null;
-  r.failures = [];
-  if (r.error) r.failures.push(r.error);
-  if (r.install?.timedOut) r.failures.push(`installer still running after ${o.timeoutSec ?? 600}s (waiting for input?)`);
-  else if (r.install && !OK_CODES.includes(r.install.exitCode)) r.failures.push(`installer exited with code ${r.install.exitCode}`);
-  if (r.test && r.test.exitCode !== 0) r.failures.push(`test script ${r.test.timedOut ? 'timed out' : `exited with code ${r.test.exitCode}`}`);
-  for (const u of r.uninstalls) {
-    if (u.timedOut) r.failures.push(`uninstaller for ${u.program} still running after ${o.timeoutSec ?? 600}s`);
-    else if (!OK_CODES.includes(u.exitCode)) r.failures.push(`uninstaller for ${u.program} exited with code ${u.exitCode}`);
-  }
-  if (r.leftovers?.programsAdded.length) r.failures.push(`still listed in Add/Remove Programs after uninstall: ${r.leftovers.programsAdded.map((p) => p.displayName).join(', ')}`);
-  if (o.failOnLeftovers && r.leftoverCount) r.failures.push(`${r.leftoverCount} leftover change(s) after uninstall`);
+  r.failures = installFailures(r, o);
   r.pass = r.failures.length === 0;
 
   if (r.outDir) {
@@ -187,6 +177,22 @@ export async function installTest(o) {
     fs.writeFileSync(path.join(r.outDir, 'report.json'), JSON.stringify({ ...r, shots: r.shots.map(({ previewBase64, ...s }) => s) }, null, 2));
   }
   return r;
+}
+
+export function installFailures(r, o = {}) {
+  const failures = [];
+  if (r.error) failures.push(r.error);
+  if (r.stopError) failures.push(`sandbox teardown failed: ${r.stopError}`);
+  if (r.install?.timedOut) failures.push(`installer still running after ${o.timeoutSec ?? 600}s (waiting for input?)`);
+  else if (r.install && !OK_CODES.includes(r.install.exitCode)) failures.push(`installer exited with code ${r.install.exitCode}`);
+  if (r.test && r.test.exitCode !== 0) failures.push(`test script ${r.test.timedOut ? 'timed out' : `exited with code ${r.test.exitCode}`}`);
+  for (const u of r.uninstalls) {
+    if (u.timedOut) failures.push(`uninstaller for ${u.program} still running after ${o.timeoutSec ?? 600}s`);
+    else if (!OK_CODES.includes(u.exitCode)) failures.push(`uninstaller for ${u.program} exited with code ${u.exitCode}`);
+  }
+  if (r.leftovers?.programsAdded.length) failures.push(`still listed in Add/Remove Programs after uninstall: ${r.leftovers.programsAdded.map((p) => p.displayName).join(', ')}`);
+  if (o.failOnLeftovers && r.leftoverCount) failures.push(`${r.leftoverCount} leftover change(s) after uninstall`);
+  return failures;
 }
 
 const step = (x) => x.timedOut ? `still running after ${x.seconds.toFixed(0)}s, killed` : `exit ${x.exitCode} in ${x.seconds.toFixed(1)}s`;
