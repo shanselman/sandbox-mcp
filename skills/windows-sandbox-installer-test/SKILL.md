@@ -42,6 +42,7 @@ The result is PASS or FAIL, a diff of what the install changed, a diff of what's
 - the installer or uninstaller exits with an error or hangs (exit codes 0, 1641 and 3010 all count as success; the last two mean a reboot is needed)
 - the test script fails
 - the program is still listed in Add/Remove Programs after uninstalling
+- sandbox teardown fails, even if installation and uninstall succeeded (`--keep` intentionally skips teardown)
 
 **Leftover files and registry keys do not fail the run** unless you pass `failOnLeftovers: true`. Always read the "Left behind" section and report it, even on PASS.
 
