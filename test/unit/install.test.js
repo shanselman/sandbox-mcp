@@ -79,9 +79,11 @@ test('installer teardown failure cannot pass and is visible in both reports', ()
 });
 
 test('successful cleanup and intentional keep do not fail an installer run', () => {
-  const r = { install: { exitCode: 0 }, uninstalls: [{ program: 'App', exitCode: 0 }] };
-  assert.deepEqual(installFailures(r), []);
-  assert.deepEqual(installFailures({ ...r, kept: true }), []);
+  for (const exitCode of [0, 1641, 3010]) {
+    const r = { install: { exitCode }, uninstalls: [{ program: 'App', exitCode }] };
+    assert.deepEqual(installFailures(r), []);
+    assert.deepEqual(installFailures({ ...r, kept: true }), []);
+  }
 });
 
 test('cleanup diagnostics preserve installer, test and uninstall failures', () => {
